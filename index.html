@@ -1,0 +1,885 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Entropy & Microstates — Boltzmann Simulation</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:ital,wght@0,300;0,400;0,500;1,300&family=Instrument+Serif:ital@0;1&family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;1,9..40,300&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #f5f2eb;
+    --surface: #ede9e0;
+    --surface2: #e4dfd4;
+    --border: rgba(60,50,30,0.14);
+    --border2: rgba(60,50,30,0.25);
+    --text: #1c1810;
+    --text2: #5a5040;
+    --text3: #8c7d65;
+    --accent: #2b5fa3;
+    --accent-light: #dce8f7;
+    --accent-dark: #1a3d6b;
+    --amber: #b86a10;
+    --amber-light: #fdefd8;
+    --green: #1d6b40;
+    --green-light: #d8f0e4;
+    --mono: 'DM Mono', monospace;
+    --serif: 'Instrument Serif', serif;
+    --sans: 'DM Sans', sans-serif;
+  }
+
+  html { scroll-behavior: smooth; }
+
+  body {
+    font-family: var(--sans);
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    font-size: 15px;
+    line-height: 1.6;
+  }
+
+  /* ── Header ── */
+  header {
+    border-bottom: 1px solid var(--border2);
+    padding: 0 2rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 56px;
+    background: var(--bg);
+    position: sticky;
+    top: 0;
+    z-index: 100;
+  }
+  .logo {
+    font-family: var(--mono);
+    font-size: 13px;
+    font-weight: 400;
+    color: var(--text3);
+    letter-spacing: 0.04em;
+  }
+  .logo span { color: var(--accent); font-weight: 500; }
+  .header-tag {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--text3);
+    background: var(--surface);
+    border: 1px solid var(--border2);
+    border-radius: 20px;
+    padding: 3px 10px;
+  }
+
+  /* ── Hero ── */
+  .hero {
+    padding: 4rem 2rem 2rem;
+    max-width: 860px;
+    margin: 0 auto;
+  }
+  .hero-kicker {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--accent);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    margin-bottom: 0.75rem;
+  }
+  .hero h1 {
+    font-family: var(--serif);
+    font-size: clamp(2rem, 5vw, 3.2rem);
+    font-weight: 400;
+    line-height: 1.15;
+    color: var(--text);
+    margin-bottom: 0.75rem;
+  }
+  .hero h1 em {
+    font-style: italic;
+    color: var(--accent);
+  }
+  .hero-desc {
+    font-size: 15px;
+    color: var(--text2);
+    max-width: 560px;
+    line-height: 1.7;
+    margin-bottom: 2rem;
+  }
+
+  /* ── Steps ── */
+  .steps {
+    display: flex;
+    gap: 1rem;
+    flex-wrap: wrap;
+    margin-bottom: 3rem;
+  }
+  .step {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    background: var(--surface);
+    border: 1px solid var(--border2);
+    border-radius: 10px;
+    padding: 10px 14px;
+    flex: 1;
+    min-width: 180px;
+  }
+  .step-num {
+    font-family: var(--mono);
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--accent);
+    background: var(--accent-light);
+    border-radius: 50%;
+    width: 22px;
+    height: 22px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    margin-top: 1px;
+  }
+  .step p { font-size: 13px; color: var(--text2); line-height: 1.5; }
+  .step strong { color: var(--text); font-weight: 500; }
+
+  /* ── Main layout ── */
+  .sim-layout {
+    max-width: 860px;
+    margin: 0 auto;
+    padding: 0 2rem 4rem;
+  }
+
+  /* ── Controls bar ── */
+  .controls-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: center;
+    margin-bottom: 1.25rem;
+  }
+  .ctrl {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background: var(--surface);
+    border: 1px solid var(--border2);
+    border-radius: 8px;
+    padding: 8px 14px;
+  }
+  .ctrl label {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--text3);
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+  .ctrl input[type=range] {
+    width: 90px;
+    accent-color: var(--accent);
+    cursor: pointer;
+  }
+  .ctrl .val {
+    font-family: var(--mono);
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--text);
+    min-width: 20px;
+  }
+
+  /* ── Chambers ── */
+  .chambers-wrapper {
+    display: grid;
+    grid-template-columns: 1fr 48px 1fr;
+    gap: 0;
+    margin-bottom: 1.25rem;
+    border: 1px solid var(--border2);
+    border-radius: 14px;
+    overflow: hidden;
+    background: var(--surface);
+  }
+  .chamber {
+    background: #faf8f3;
+    padding: 0;
+    position: relative;
+  }
+  .chamber-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 14px 6px;
+    border-bottom: 1px solid var(--border);
+  }
+  .chamber-name {
+    font-family: var(--mono);
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--text3);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+  .particle-count {
+    font-family: var(--mono);
+    font-size: 18px;
+    font-weight: 500;
+    color: var(--accent);
+  }
+  .chamber canvas {
+    display: block;
+    width: 100%;
+    height: 160px;
+  }
+
+  /* Divider */
+  .divider-col {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    border-left: 1px solid var(--border2);
+    border-right: 1px solid var(--border2);
+    background: var(--surface2);
+    gap: 8px;
+    padding: 8px 4px;
+    position: relative;
+  }
+  .wall {
+    width: 4px;
+    height: 60px;
+    background: var(--border2);
+    border-radius: 2px;
+    transition: background 0.3s, opacity 0.3s;
+  }
+  .wall.open {
+    background: rgba(43,95,163,0.2);
+    border: 1px dashed rgba(43,95,163,0.4);
+  }
+  .valve-btn {
+    writing-mode: vertical-rl;
+    text-orientation: mixed;
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--text3);
+    background: var(--surface);
+    border: 1px solid var(--border2);
+    border-radius: 6px;
+    padding: 8px 5px;
+    cursor: pointer;
+    transition: all 0.2s;
+    white-space: nowrap;
+  }
+  .valve-btn:hover { background: var(--accent-light); color: var(--accent); border-color: var(--accent); }
+  .valve-btn.open { background: var(--accent-light); color: var(--accent); border-color: var(--accent); }
+
+  /* ── Action buttons ── */
+  .btn-row {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-bottom: 1.5rem;
+  }
+  .btn {
+    font-family: var(--mono);
+    font-size: 12px;
+    letter-spacing: 0.04em;
+    padding: 8px 16px;
+    border-radius: 8px;
+    border: 1px solid var(--border2);
+    background: var(--surface);
+    color: var(--text2);
+    cursor: pointer;
+    transition: all 0.15s;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .btn:hover { background: var(--surface2); color: var(--text); }
+  .btn.primary {
+    background: var(--accent);
+    color: #fff;
+    border-color: var(--accent-dark);
+  }
+  .btn.primary:hover { background: var(--accent-dark); }
+  .btn.record {
+    background: var(--amber-light);
+    color: var(--amber);
+    border-color: rgba(184,106,16,0.3);
+  }
+  .btn.record:hover { background: #fde0b8; }
+
+  /* ── Metrics ── */
+  .metrics {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 10px;
+    margin-bottom: 1.5rem;
+  }
+  @media (max-width: 600px) { .metrics { grid-template-columns: repeat(2, 1fr); } }
+  .metric {
+    background: var(--surface);
+    border: 1px solid var(--border2);
+    border-radius: 10px;
+    padding: 12px 14px;
+  }
+  .metric .mlabel {
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--text3);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    margin-bottom: 4px;
+  }
+  .metric .mval {
+    font-family: var(--mono);
+    font-size: 22px;
+    font-weight: 500;
+    color: var(--text);
+    line-height: 1;
+  }
+  .metric .msub {
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--text3);
+    margin-top: 3px;
+  }
+  .metric.highlight .mval { color: var(--accent); }
+  .metric.highlight2 .mval { color: var(--green); }
+
+  /* ── Graph section ── */
+  .graph-card {
+    background: #faf8f3;
+    border: 1px solid var(--border2);
+    border-radius: 14px;
+    padding: 1.25rem 1.5rem;
+    margin-bottom: 1.5rem;
+  }
+  .graph-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 1rem;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .graph-title {
+    font-family: var(--mono);
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--text3);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+  .toggle-row { display: flex; gap: 4px; }
+  .tg-btn {
+    font-family: var(--mono);
+    font-size: 11px;
+    padding: 4px 12px;
+    border-radius: 20px;
+    border: 1px solid var(--border2);
+    background: transparent;
+    color: var(--text3);
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .tg-btn.active { background: var(--accent); color: #fff; border-color: var(--accent-dark); }
+  .graph-hint {
+    font-size: 12px;
+    color: var(--text3);
+    margin-top: 10px;
+    font-style: italic;
+  }
+  .data-count {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--text3);
+    margin-left: 8px;
+  }
+
+  /* ── Equation ── */
+  .equation-card {
+    background: var(--accent-light);
+    border: 1px solid rgba(43,95,163,0.2);
+    border-radius: 14px;
+    padding: 1.25rem 1.5rem;
+    display: flex;
+    gap: 1.5rem;
+    flex-wrap: wrap;
+    align-items: flex-start;
+  }
+  .eq-left { flex: 1; min-width: 200px; }
+  .eq-label {
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--accent);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    margin-bottom: 6px;
+  }
+  .eq-formula {
+    font-family: var(--mono);
+    font-size: 26px;
+    font-weight: 500;
+    color: var(--accent-dark);
+    margin-bottom: 8px;
+  }
+  .eq-desc {
+    font-size: 13px;
+    color: var(--accent);
+    line-height: 1.6;
+  }
+  .eq-right { flex: 1; min-width: 200px; }
+  .eq-vars { list-style: none; }
+  .eq-vars li {
+    font-size: 13px;
+    color: var(--accent);
+    padding: 4px 0;
+    border-bottom: 1px solid rgba(43,95,163,0.12);
+    display: flex;
+    gap: 10px;
+  }
+  .eq-vars li:last-child { border-bottom: none; }
+  .eq-vars .sym {
+    font-family: var(--mono);
+    font-weight: 500;
+    color: var(--accent-dark);
+    min-width: 28px;
+  }
+
+  /* ── Footer ── */
+  footer {
+    border-top: 1px solid var(--border2);
+    padding: 1.5rem 2rem;
+    text-align: center;
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--text3);
+    letter-spacing: 0.04em;
+  }
+
+  /* ── Animations ── */
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(16px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+  .hero { animation: fadeUp 0.5s ease both; }
+  .sim-layout > * { animation: fadeUp 0.5s ease both; }
+  .sim-layout > *:nth-child(1) { animation-delay: 0.05s; }
+  .sim-layout > *:nth-child(2) { animation-delay: 0.1s; }
+  .sim-layout > *:nth-child(3) { animation-delay: 0.15s; }
+  .sim-layout > *:nth-child(4) { animation-delay: 0.2s; }
+  .sim-layout > *:nth-child(5) { animation-delay: 0.25s; }
+
+  /* Pulse on record */
+  @keyframes pulse {
+    0%   { transform: scale(1); }
+    50%  { transform: scale(1.03); }
+    100% { transform: scale(1); }
+  }
+  .pulse { animation: pulse 0.3s ease; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">S = k<span>B</span> · ln(W)</div>
+  <div class="header-tag">Thermo Physics Lab</div>
+</header>
+
+<div class="hero">
+  <div class="hero-kicker">Pivot Activity — Statistical Mechanics</div>
+  <h1>Entropy &amp; <em>Microstates</em><br>Simulation</h1>
+  <p class="hero-desc">
+    Distribute particles across two chambers. Measure entropy and microstates at different configurations. 
+    Plot your data and discover Boltzmann's equation — not handed to you, but derived from your own graph.
+  </p>
+  <div class="steps">
+    <div class="step">
+      <div class="step-num">1</div>
+      <p><strong>Open the valve</strong> and watch particles distribute between chambers.</p>
+    </div>
+    <div class="step">
+      <div class="step-num">2</div>
+      <p><strong>Record data points</strong> at different distributions to build your dataset.</p>
+    </div>
+    <div class="step">
+      <div class="step-num">3</div>
+      <p><strong>Plot S vs ln(W)</strong> to linearize the curve — the slope reveals k<sub>B</sub>.</p>
+    </div>
+    <div class="step">
+      <div class="step-num">4</div>
+      <p><strong>Derive the equation</strong> S = k<sub>B</sub>·ln(W) from your own graph's shape.</p>
+    </div>
+  </div>
+</div>
+
+<div class="sim-layout">
+
+  <!-- Controls -->
+  <div class="controls-bar">
+    <div class="ctrl">
+      <label>Particles</label>
+      <input type="range" id="nParticles" min="4" max="20" value="8" step="1">
+      <span class="val" id="nOut">8</span>
+    </div>
+    <div class="ctrl">
+      <label>Speed</label>
+      <input type="range" id="speed" min="1" max="5" value="2" step="1">
+      <span class="val" id="speedOut">2</span>
+    </div>
+  </div>
+
+  <!-- Chambers -->
+  <div class="chambers-wrapper">
+    <div class="chamber">
+      <div class="chamber-header">
+        <span class="chamber-name">Chamber A</span>
+        <span class="particle-count" id="countA">8</span>
+      </div>
+      <canvas id="canvasA"></canvas>
+    </div>
+    <div class="divider-col">
+      <div class="wall" id="wall1"></div>
+      <button class="valve-btn" id="valveBtn" onclick="toggleValve()">Valve</button>
+      <div class="wall" id="wall2"></div>
+    </div>
+    <div class="chamber">
+      <div class="chamber-header">
+        <span class="chamber-name">Chamber B</span>
+        <span class="particle-count" id="countB">0</span>
+      </div>
+      <canvas id="canvasB"></canvas>
+    </div>
+  </div>
+
+  <!-- Buttons -->
+  <div class="btn-row">
+    <button class="btn primary" onclick="resetSim()">↺ Reset (all in A)</button>
+    <button class="btn record" id="recordBtn" onclick="addDataPoint()">⬤ Record data point</button>
+    <button class="btn" onclick="clearGraph()">✕ Clear graph</button>
+  </div>
+
+  <!-- Metrics -->
+  <div class="metrics">
+    <div class="metric">
+      <div class="mlabel">In A</div>
+      <div class="mval" id="mA">8</div>
+      <div class="msub">particles</div>
+    </div>
+    <div class="metric">
+      <div class="mlabel">In B</div>
+      <div class="mval" id="mB">0</div>
+      <div class="msub">particles</div>
+    </div>
+    <div class="metric highlight">
+      <div class="mlabel">Microstates W</div>
+      <div class="mval" id="mW">1</div>
+      <div class="msub">combinations</div>
+    </div>
+    <div class="metric highlight2">
+      <div class="mlabel">Entropy S</div>
+      <div class="mval" id="mS">0.00</div>
+      <div class="msub">× k<sub>B</sub></div>
+    </div>
+  </div>
+
+  <!-- Graph -->
+  <div class="graph-card">
+    <div class="graph-header">
+      <div>
+        <span class="graph-title">Recorded data</span>
+        <span class="data-count" id="dataCount">0 points</span>
+      </div>
+      <div class="toggle-row">
+        <button class="tg-btn active" id="btnLinear" onclick="setGraph('linear')">S vs W</button>
+        <button class="tg-btn" id="btnLog" onclick="setGraph('log')">S vs ln(W)</button>
+      </div>
+    </div>
+    <div style="position:relative; width:100%; height:260px;">
+      <canvas id="graphCanvas" role="img" aria-label="Scatter plot of entropy versus microstates or ln microstates"></canvas>
+    </div>
+    <div class="graph-hint" id="graphHint">
+      Record points at various distributions, then switch to S vs ln(W) to see the linear relationship emerge.
+    </div>
+  </div>
+
+  <!-- Equation -->
+  <div class="equation-card">
+    <div class="eq-left">
+      <div class="eq-label">Boltzmann's Equation</div>
+      <div class="eq-formula">S = k&#x2099; · ln(W)</div>
+      <div class="eq-desc">
+        Not given — derived. The slope of your linearized graph <em>is</em> Boltzmann's constant.
+        That's the discovery.
+      </div>
+    </div>
+    <div class="eq-right">
+      <ul class="eq-vars">
+        <li><span class="sym">S</span> Entropy of the system</li>
+        <li><span class="sym">k&#x2099;</span> Boltzmann's constant (1.38 × 10⁻²³ J/K)</li>
+        <li><span class="sym">W</span> Number of possible microstates</li>
+        <li><span class="sym">ln</span> Natural logarithm</li>
+      </ul>
+    </div>
+  </div>
+
+</div>
+
+<footer>Thermo Physics Project &nbsp;·&nbsp; Pivot Activity &nbsp;·&nbsp; Statistical Mechanics</footer>
+
+<script>
+const kB = 1.380649e-23;
+let N = 8, valveOpen = false, particles = [], animId;
+let graphMode = 'linear', dataPoints = [], chart;
+
+const cA = document.getElementById('canvasA');
+const cB = document.getElementById('canvasB');
+const ctxA = cA.getContext('2d');
+const ctxB = cB.getContext('2d');
+
+function factorial(n) {
+  if (n <= 1) return 1;
+  let r = 1; for (let i = 2; i <= n; i++) r *= i; return r;
+}
+function combinations(n, k) {
+  if (k < 0 || k > n) return 0;
+  return factorial(n) / (factorial(k) * factorial(n - k));
+}
+
+function resize() {
+  [cA, cB].forEach(c => {
+    const dpr = window.devicePixelRatio || 1;
+    const w = c.offsetWidth, h = c.offsetHeight;
+    c.width = w * dpr; c.height = h * dpr;
+    c.getContext('2d').scale(dpr, dpr);
+  });
+}
+
+function initParticles() {
+  N = parseInt(document.getElementById('nParticles').value);
+  const w = cA.offsetWidth || 260;
+  const h = cA.offsetHeight || 160;
+  particles = [];
+  for (let i = 0; i < N; i++) {
+    const a = Math.random() * Math.PI * 2;
+    particles.push({
+      x: 10 + Math.random() * (w - 20),
+      y: 10 + Math.random() * (h - 20),
+      vx: Math.cos(a) * 0.8, vy: Math.sin(a) * 0.8,
+      r: 6, inA: true,
+      hue: Math.floor(Math.random() * 60) + 200
+    });
+  }
+}
+
+function updateParticles() {
+  const spd = parseFloat(document.getElementById('speed').value) * 0.6;
+  const w = cA.offsetWidth || 260;
+  const h = cA.offsetHeight || 160;
+
+  for (const p of particles) {
+    p.x += p.vx * spd; p.y += p.vy * spd;
+
+    if (valveOpen) {
+      const maxX = w * 2;
+      if (p.x < p.r) { p.x = p.r; p.vx = Math.abs(p.vx); }
+      if (p.x > maxX - p.r) { p.x = maxX - p.r; p.vx = -Math.abs(p.vx); }
+      p.inA = p.x < w;
+    } else {
+      if (p.inA) {
+        if (p.x < p.r) { p.x = p.r; p.vx = Math.abs(p.vx); }
+        if (p.x > w - p.r) { p.x = w - p.r; p.vx = -Math.abs(p.vx); }
+      } else {
+        if (p.x < p.r) { p.x = p.r; p.vx = Math.abs(p.vx); }
+        if (p.x > w - p.r) { p.x = w - p.r; p.vx = -Math.abs(p.vx); }
+      }
+    }
+    if (p.y < p.r) { p.y = p.r; p.vy = Math.abs(p.vy); }
+    if (p.y > h - p.r) { p.y = h - p.r; p.vy = -Math.abs(p.vy); }
+  }
+}
+
+function draw() {
+  const w = cA.offsetWidth || 260;
+  const h = cA.offsetHeight || 160;
+  ctxA.clearRect(0, 0, w, h); ctxB.clearRect(0, 0, w, h);
+
+  for (const p of particles) {
+    const ctx = p.inA ? ctxA : ctxB;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+    ctx.fillStyle = `hsl(${p.hue}, 60%, 55%)`;
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,0.55)';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+  }
+
+  const nA = particles.filter(p => p.inA).length;
+  const nB = N - nA;
+  const W = Math.round(combinations(N, nA));
+  const S_kB = Math.log(Math.max(W, 1));
+
+  document.getElementById('countA').textContent = nA;
+  document.getElementById('countB').textContent = nB;
+  document.getElementById('mA').textContent = nA;
+  document.getElementById('mB').textContent = nB;
+  document.getElementById('mW').textContent = W.toLocaleString();
+  document.getElementById('mS').textContent = S_kB.toFixed(2);
+}
+
+function loop() { updateParticles(); draw(); animId = requestAnimationFrame(loop); }
+
+function toggleValve() {
+  valveOpen = !valveOpen;
+  const btn = document.getElementById('valveBtn');
+  btn.textContent = valveOpen ? 'Close' : 'Valve';
+  btn.classList.toggle('open', valveOpen);
+  document.getElementById('wall1').classList.toggle('open', valveOpen);
+  document.getElementById('wall2').classList.toggle('open', valveOpen);
+
+  if (valveOpen) {
+    const w = cA.offsetWidth || 260;
+    const h = cA.offsetHeight || 160;
+    for (const p of particles) {
+      if (!p.inA) {
+        p.x = 10 + Math.random() * (w - 20);
+        p.y = 10 + Math.random() * (h - 20);
+      }
+    }
+  }
+}
+
+function resetSim() {
+  valveOpen = false;
+  document.getElementById('valveBtn').textContent = 'Valve';
+  document.getElementById('valveBtn').classList.remove('open');
+  document.getElementById('wall1').classList.remove('open');
+  document.getElementById('wall2').classList.remove('open');
+  N = parseInt(document.getElementById('nParticles').value);
+  const w = cA.offsetWidth || 260;
+  const h = cA.offsetHeight || 160;
+  particles = [];
+  for (let i = 0; i < N; i++) {
+    const a = Math.random() * Math.PI * 2;
+    particles.push({
+      x: 10 + Math.random() * (w - 20),
+      y: 10 + Math.random() * (h - 20),
+      vx: Math.cos(a) * 0.8, vy: Math.sin(a) * 0.8,
+      r: 6, inA: true,
+      hue: Math.floor(Math.random() * 60) + 200
+    });
+  }
+}
+
+function addDataPoint() {
+  const nA = particles.filter(p => p.inA).length;
+  const W = combinations(N, nA);
+  const lnW = Math.log(Math.max(W, 1));
+  const S = lnW;
+  dataPoints.push({ W: Math.round(W), lnW: parseFloat(lnW.toFixed(3)), S: parseFloat(S.toFixed(3)), nA, nB: N - nA });
+  document.getElementById('dataCount').textContent = `${dataPoints.length} point${dataPoints.length !== 1 ? 's' : ''}`;
+  const btn = document.getElementById('recordBtn');
+  btn.classList.add('pulse');
+  setTimeout(() => btn.classList.remove('pulse'), 300);
+  updateChart();
+}
+
+function clearGraph() {
+  dataPoints = [];
+  document.getElementById('dataCount').textContent = '0 points';
+  updateChart();
+}
+
+function setGraph(mode) {
+  graphMode = mode;
+  document.getElementById('btnLinear').classList.toggle('active', mode === 'linear');
+  document.getElementById('btnLog').classList.toggle('active', mode === 'log');
+  document.getElementById('graphHint').textContent = mode === 'log'
+    ? '✓ Linear! The slope of this line is Boltzmann\'s constant. You just derived S = k_B · ln(W).'
+    : 'Record points at various distributions, then switch to S vs ln(W) to see the linear relationship emerge.';
+  updateChart();
+}
+
+function updateChart() {
+  const pts = dataPoints.map(d => ({
+    x: graphMode === 'linear' ? d.W : d.lnW,
+    y: d.S
+  }));
+  const xLabel = graphMode === 'linear' ? 'Microstates (W)' : 'ln(W)';
+
+  if (chart) {
+    chart.data.datasets[0].data = pts;
+    chart.options.scales.x.title.text = xLabel;
+    chart.update('none');
+    return;
+  }
+
+  chart = new Chart(document.getElementById('graphCanvas'), {
+    type: 'scatter',
+    data: {
+      datasets: [{
+        label: 'S / k_B',
+        data: pts,
+        backgroundColor: '#2b5fa3',
+        borderColor: '#1a3d6b',
+        pointRadius: 6,
+        pointHoverRadius: 8,
+        pointBorderWidth: 2,
+        pointBorderColor: '#fff',
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          backgroundColor: '#1c1810',
+          titleColor: '#f5f2eb',
+          bodyColor: '#8c7d65',
+          padding: 10,
+          callbacks: {
+            label: ctx => {
+              const d = dataPoints[ctx.dataIndex];
+              return d ? `A=${d.nA}  B=${d.nB}  W=${d.W}  S/k=${d.S.toFixed(2)}` : '';
+            }
+          }
+        }
+      },
+      scales: {
+        x: {
+          title: { display: true, text: xLabel, color: '#8c7d65', font: { family: "'DM Mono', monospace", size: 11 } },
+          ticks: { color: '#8c7d65', font: { family: "'DM Mono', monospace", size: 11 } },
+          grid: { color: 'rgba(60,50,30,0.08)' }
+        },
+        y: {
+          title: { display: true, text: 'S / k_B', color: '#8c7d65', font: { family: "'DM Mono', monospace", size: 11 } },
+          ticks: { color: '#8c7d65', font: { family: "'DM Mono', monospace", size: 11 } },
+          grid: { color: 'rgba(60,50,30,0.08)' }
+        }
+      }
+    }
+  });
+}
+
+document.getElementById('nParticles').addEventListener('input', function() {
+  document.getElementById('nOut').textContent = this.value;
+  resetSim();
+});
+document.getElementById('speed').addEventListener('input', function() {
+  document.getElementById('speedOut').textContent = this.value;
+});
+
+window.addEventListener('resize', () => { resize(); });
+
+setTimeout(() => {
+  resize();
+  initParticles();
+  updateChart();
+  loop();
+}, 80);
+</script>
+</body>
+</html>
